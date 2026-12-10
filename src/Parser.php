@@ -18,6 +18,11 @@ use XMLParser;
  */
 class Parser implements RegistryAware
 {
+    /**
+     * Atom 1.0 namespace with the scheme mistyped as https, treated as NAMESPACE_ATOM_10.
+     */
+    private const NAMESPACE_ATOM_10_WRONG = 'https://www.w3.org/2005/Atom';
+
     /** @var int */
     public $error_code;
     /** @var string */
@@ -107,6 +112,11 @@ class Parser implements RegistryAware
         elseif (substr($data, 0, 3) === "\xEF\xBB\xBF") {
             $data = substr($data, 3);
         }
+
+        // The XML declaration must be the very first thing in the document, but
+        // plenty of feeds are served with a stray newline or space in front of it.
+        // Only strip it when followed by `<`, so a UTF-16LE character like `\n\x00` is not split.
+        $data = (string) preg_replace('/^[ \n\r\t\v]+</', '<', $data);
 
         // Characters that are not allowed in XML 1.0 make the whole feed fail to parse,
         // so drop them rather than losing every item over a stray control character.
@@ -391,6 +401,10 @@ class Parser implements RegistryAware
                 $local_name = substr($string, $pos + $separator_length);
                 if (strtolower($namespace) === \SimplePie\SimplePie::NAMESPACE_ITUNES) {
                     $namespace = \SimplePie\SimplePie::NAMESPACE_ITUNES;
+                }
+
+                if ($namespace === self::NAMESPACE_ATOM_10_WRONG) {
+                    $namespace = \SimplePie\SimplePie::NAMESPACE_ATOM_10;
                 }
 
                 // Normalize the Media RSS namespaces
